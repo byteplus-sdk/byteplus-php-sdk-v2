@@ -381,7 +381,7 @@ $config = \Byteplus\Common\Configuration::getDefaultConfiguration()
 Supported profile modes:
 
 - `ak` or empty (also accepts `session-token` for static STS credentials)
-- `ramrolearn` (delegates to `StsProvider`; supports `access-key`, `secret-key`, `role-name`, `account-id`, and optional `region`)
+- `iamrole` (delegates to `StsProvider`; supports `access-key`, `secret-key`, `role-name`, `account-id`, and optional `region`)
 - `oidc` (delegates to `OidcCredentialProvider`)
 - `ecsrole` (delegates to `EcsRoleCredentialProvider`)
 - `sso` (reads STS credentials from the CLI sso cache; when expired the SDK refreshes the access token via OAuth in memory by default, `refreshCliCredentials()` refreshes and writes back to the cache; delegates to `SsoCredentialProvider`)
