@@ -72,6 +72,8 @@ setx BYTEPLUS_SESSION_TOKEN your-session-token /M
 | `BYTEPLUS_CLI_CONFIG_FILE` | 配置文件路径，默认 `~/.byteplus/config.json` |
 | `BYTEPLUS_PROFILE` | 使用的 profile 名 |
 | `BYTEPLUS_LOGIN_CACHE_DIRECTORY` | 可选的 console-login 缓存目录，默认 `<配置文件目录>/login/cache` |
+| `BYTEPLUS_CLI_PROFILE` | 仅 `CLIOrDefaultCredentialProvider` 读取：在配置中的 `current` 与 `BYTEPLUS_PROFILE` 之后检查的 profile 名（与 bp CLI 一致） |
+| `BYTEPLUS_DISABLE_DEFAULT_CREDENTIALS` | 仅 `CLIOrDefaultCredentialProvider` 读取：值严格为 `true` 且未选中 CLI profile 时直接报错，不回落到默认凭证链 |
 
 #### 变量名别名
 
@@ -97,6 +99,7 @@ Access Key / Secret Key 支持「连写」与「下划线分隔」两种写法�
 |---|---|
 | CLI 配置文件路径 | 构造参数 > `BYTEPLUS_CLI_CONFIG_FILE` > `~/.byteplus/config.json` |
 | Profile | 构造参数 > `BYTEPLUS_PROFILE` > 配置中的 `current` > `default` |
+| Profile（`CLIOrDefaultCredentialProvider`，与 bp CLI 一致） | 构造参数 > 配置中的 `current` > `BYTEPLUS_PROFILE` > `BYTEPLUS_CLI_PROFILE` > 默认凭证链 |
 | ECS Role 名称 | 构造参数 > `BYTEPLUS_ECS_METADATA` > IMDS 自动探测 |
 
 ### 相关文档

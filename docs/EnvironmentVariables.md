@@ -72,6 +72,8 @@ Verify: open a new command prompt and run `echo %BYTEPLUS_ACCESS_KEY%`.
 | `BYTEPLUS_CLI_CONFIG_FILE` | Config file path; defaults to `~/.byteplus/config.json` |
 | `BYTEPLUS_PROFILE` | Profile name to use |
 | `BYTEPLUS_LOGIN_CACHE_DIRECTORY` | Optional console-login cache directory; defaults to `<config dir>/login/cache` |
+| `BYTEPLUS_CLI_PROFILE` | Read by `CLIOrDefaultCredentialProvider` only: profile name checked after `current` in config and `BYTEPLUS_PROFILE` (same as the bp CLI) |
+| `BYTEPLUS_DISABLE_DEFAULT_CREDENTIALS` | Read by `CLIOrDefaultCredentialProvider` only: when set to exactly `true` and no CLI profile is selected, it throws instead of falling back to the default credential chain |
 
 #### Variable Name Aliases
 
@@ -97,6 +99,7 @@ When no credentials are explicitly configured, all four SDKs try the following p
 |---|---|
 | CLI config file path | constructor arg > `BYTEPLUS_CLI_CONFIG_FILE` > `~/.byteplus/config.json` |
 | Profile | constructor arg > `BYTEPLUS_PROFILE` > `current` field in config > `default` |
+| Profile (`CLIOrDefaultCredentialProvider`, same as the bp CLI) | constructor arg > `current` field in config > `BYTEPLUS_PROFILE` > `BYTEPLUS_CLI_PROFILE` > default credential chain |
 | ECS role name | constructor arg > `BYTEPLUS_ECS_METADATA` > IMDS auto-discovery |
 
 ### See Also

@@ -12,11 +12,84 @@ class CLIConfigCredentialProvider extends Provider
     private $configPath;
     private $cachedCredentials;
     private $delegate = null;
+    // Makes console-login / SSO delegates write refreshed tokens back to the
+    // shared token cache. Only set by createPersistent() / refreshCliCredentials().
+    private $persistTokenCache = false;
 
     public function __construct($profileName = null, $configPath = null)
     {
         $this->profileName = $profileName;
         $this->configPath = $configPath;
+    }
+
+    /**
+     * Returns a provider identical to `new CLIConfigCredentialProvider(...)`
+     * except that console-login / SSO renewals are written back to the shared
+     * token cache (see {@see CliTokenCacheStore}), for callers that keep the same
+     * credential object for a long time. The first retrieval and every later
+     * renewal are written back; use {@see getLastPersistError()} to inspect
+     * write-back failures. The default provider only refreshes in memory.
+     *
+     * @param string|null $profileName same as the constructor
+     * @param string|null $configPath same as the constructor
+     * @return CLIConfigCredentialProvider
+     */
+    public static function createPersistent($profileName = null, $configPath = null)
+    {
+        $provider = new self($profileName, $configPath);
+        $provider->persistTokenCache = true;
+        return $provider;
+    }
+
+    /**
+     * Resolves the credentials of a CLI profile once. For console-login and SSO
+     * profiles an expired access token is refreshed with the cached
+     * refresh_token and written back to the token cache following the shared
+     * cache protocol, so `bp` and later processes reuse it. Other modes return
+     * their credentials without touching any token cache.
+     *
+     * Write-back failures never fail the call; see
+     * {@see CliRefreshResult::getPersistError()}.
+     *
+     * @param string|null $profileName same as the constructor
+     * @param string|null $configPath same as the constructor
+     * @return CliRefreshResult
+     * @throws ApiException when no credentials can be resolved
+     */
+    public static function refreshCliCredentials($profileName = null, $configPath = null)
+    {
+        $provider = self::createPersistent($profileName, $configPath);
+        $credentials = $provider->getCredentials();
+        $outcome = $provider->getLastRefreshOutcome();
+        return new CliRefreshResult(
+            $credentials,
+            $outcome['refreshed'],
+            $outcome['persisted'],
+            $outcome['persist_error']
+        );
+    }
+
+    /**
+     * Returns why the latest renewal could not be written back to the token
+     * cache, or null when it succeeded, was skipped (another process holds the
+     * lock, the cache was deleted or already updated), or the profile mode is
+     * neither console-login nor SSO.
+     *
+     * @return ApiException|null
+     */
+    public function getLastPersistError()
+    {
+        $outcome = $this->getLastRefreshOutcome();
+        return $outcome['persist_error'];
+    }
+
+    private function getLastRefreshOutcome()
+    {
+        if ($this->delegate instanceof ConsoleLoginCredentialProvider
+            || $this->delegate instanceof SsoCredentialProvider) {
+            return $this->delegate->getLastRefreshOutcome();
+        }
+        return ['refreshed' => false, 'persisted' => false, 'persist_error' => null];
     }
 
     public function getCredentials()
@@ -172,12 +245,14 @@ class CLIConfigCredentialProvider extends Provider
 
             case 'sso':
                 $cacheDir = $this->resolveSsoCacheDir();
-                $this->delegate = new SsoCredentialProvider($profileData, $profile, $config, $cacheDir);
+                $sso = new SsoCredentialProvider($profileData, $profile, $config, $cacheDir);
+                $this->delegate = $sso->setPersistTokenCache($this->persistTokenCache);
                 return null;
 
             case 'console-login':
                 $cacheDir = $this->resolveLoginCacheDir();
-                $this->delegate = new ConsoleLoginCredentialProvider($profileData, $profile, $cacheDir);
+                $login = new ConsoleLoginCredentialProvider($profileData, $profile, $cacheDir);
+                $this->delegate = $login->setPersistTokenCache($this->persistTokenCache);
                 return null;
 
             default:
