@@ -44,6 +44,15 @@ class SsoCredentialProvider extends Provider
         $this->tokenCache = null;
     }
 
+    public function invalidateCredentials()
+    {
+        $this->cachedCredentials = null;
+        $this->expirationTime = 0;
+        $this->tokenCache = null;
+        // Ignore rejected profile STS credentials; reload the OAuth disk snapshot.
+        $this->profileData['sts-expiration'] = 0;
+    }
+
     public function getCredentials()
     {
         if ($this->cachedCredentials !== null

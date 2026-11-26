@@ -9,6 +9,7 @@ use GuzzleHttp\Psr7\Request;
 use Byteplus\Common\ApiException;
 use Byteplus\Common\HeaderSelector;
 use Byteplus\Common\Utils;
+use Byteplus\Common\Retry\Retryer;
 
 class StsProvider extends Provider implements StsProxyConfigurableProvider
 {
@@ -98,6 +99,12 @@ class StsProvider extends Provider implements StsProxyConfigurableProvider
         return $bound;
     }
 
+    public function invalidateCredentials()
+    {
+        $this->cachedCredentials = null;
+        $this->expirationTime = null;
+    }
+
     public function getCredentials()
     {
         if ($this->cachedCredentials !== null
@@ -141,64 +148,13 @@ class StsProvider extends Provider implements StsProxyConfigurableProvider
         }
         $query = substr($query, 0, -1);
 
-        $headers = Utils::signv4($this->ak, $this->sk, $this->region, 'sts',
-            '', $query, 'GET', '/', $headers);
-
         $request = new Request('GET',
             $this->schema . '://' . $this->host . '/' . ($query ? "?{$query}" : ''),
             $headers, '');
 
-        $response = $this->sendWithRetry($request);
-        $statusCode = $response->getStatusCode();
-        if ($statusCode < 200 || $statusCode > 299) {
-            throw $this->apiExceptionFromResponse($request, $response);
-        }
-
-        $responseContent = $response->getBody()->getContents();
-        $content = json_decode($responseContent);
-
-        if (isset($content->{'ResponseMetadata'}->{'Error'})) {
-            throw new ApiException(
-                sprintf(
-                    '[%d] Return Error From the API (%s)(%s)',
-                    $statusCode,
-                    $request->getUri(),
-                    $responseContent
-                ),
-                $statusCode,
-                $response->getHeaders(),
-                $responseContent);
-        }
-        if (!isset($content->{'Result'}->{'Credentials'})) {
-            throw new ApiException(
-                self::PROVIDER_NAME . ': AssumeRole returned no credentials',
-                0,
-                $response->getHeaders(),
-                $responseContent
-            );
-        }
-        $credentials = (array) $content->{'Result'}->{'Credentials'};
-        if (empty($credentials['AccessKeyId'])
-            || empty($credentials['SecretAccessKey'])
-            || empty($credentials['SessionToken'])
-            || empty($credentials['ExpiredTime'])) {
-            throw new ApiException(
-                self::PROVIDER_NAME . ': AssumeRole credentials missing required fields',
-                0,
-                $response->getHeaders(),
-                $responseContent
-            );
-        }
-
-        $expiration = strtotime($credentials['ExpiredTime']);
-        if ($expiration === false) {
-            throw new ApiException(
-                self::PROVIDER_NAME . ': AssumeRole credentials contain invalid ExpiredTime',
-                0,
-                $response->getHeaders(),
-                $responseContent
-            );
-        }
+        $details = $this->sendWithRetry($request);
+        $credentials = StsResponse::credentials($details);
+        $expiration = StsResponse::expiration($details, $credentials);
         $this->expirationTime = $expiration;
 
         return [
@@ -306,33 +262,32 @@ class StsProvider extends Provider implements StsProxyConfigurableProvider
         ]);
         $client = new Client($clientOptions);
         $lastException = null;
+        $retryer = new Retryer($this->maxRetries - 1, 0, 0);
 
         // $this->maxRetries carries total-attempt semantics here (see the
         // constructor and setMaxRetries notes), so the last attempt index is
         // maxRetries - 1.
         for ($attempt = 0; $attempt < $this->maxRetries; $attempt++) {
             try {
-                $response = $client->send($request, [
+                $headers = Utils::signv4($this->ak, $this->sk, $this->region, 'sts',
+                    '', $request->getUri()->getQuery(), 'GET', '/', $request->getHeaders());
+                $signedRequest = new Request('GET', $request->getUri(), $headers, '');
+                $response = $client->send($signedRequest, [
                     'timeout' => $this->timeout,
                     'connect_timeout' => $this->connectTimeout,
                     'http_errors' => false,
                 ]);
 
-                if (!$this->isRetryableStatusCode($response->getStatusCode()) || $attempt >= $this->maxRetries - 1) {
-                    return $response;
-                }
-
-                $lastException = $this->apiExceptionFromResponse($request, $response);
+                return StsResponse::read($response, $request->getUri());
             } catch (RequestException $e) {
-                $lastException = $this->apiExceptionFromRequestException($e);
-                if (!$this->isRetryableRequestException($e) || $attempt >= $this->maxRetries - 1) {
-                    throw $lastException;
-                }
+                $lastException = ApiException::fromRequestException($e);
             } catch (TransferException $e) {
-                $lastException = new ApiException("[{$e->getCode()}] {$e->getMessage()}", $e->getCode(), null, null);
-                if ($attempt >= $this->maxRetries - 1) {
-                    throw $lastException;
-                }
+                $lastException = ApiException::fromTransferError("[{$e->getCode()}] {$e->getMessage()}", $e->getCode(), null, null, $e);
+            } catch (ApiException $e) {
+                $lastException = $e;
+            }
+            if (!$retryer->shouldRetrySts(null, $attempt, $lastException)) {
+                throw $lastException;
             }
 
             if ($attempt < $this->maxRetries - 1 && $this->retryInterval > 0) {
@@ -343,45 +298,6 @@ class StsProvider extends Provider implements StsProxyConfigurableProvider
         throw $lastException;
     }
 
-    private function isRetryableStatusCode($statusCode)
-    {
-        return in_array((int) $statusCode, [429, 500, 502, 503, 504], true);
-    }
-
-    private function isRetryableRequestException(RequestException $e)
-    {
-        $response = $e->getResponse();
-        if ($response === null) {
-            return true;
-        }
-        return $this->isRetryableStatusCode($response->getStatusCode());
-    }
-
-    private function apiExceptionFromRequestException(RequestException $e)
-    {
-        return new ApiException(
-            "[{$e->getCode()}] {$e->getMessage()}",
-            $e->getCode(),
-            $e->getResponse() ? $e->getResponse()->getHeaders() : null,
-            $e->getResponse() ? (string) $e->getResponse()->getBody() : null
-        );
-    }
-
-    private function apiExceptionFromResponse(Request $request, $response)
-    {
-        $body = (string) $response->getBody();
-        return new ApiException(
-            sprintf(
-                '[%d] Error connecting to the API (%s)(%s)',
-                $response->getStatusCode(),
-                $request->getUri(),
-                $body
-            ),
-            $response->getStatusCode(),
-            $response->getHeaders(),
-            $body
-        );
-    }
 }
 
 ?>
