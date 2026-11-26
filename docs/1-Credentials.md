@@ -4,6 +4,18 @@
 
 ## Credentials
 
+STS uses separate retry rules for credential exchange. Rejected or expired credentials and expired requests alone do not trigger another attempt with unchanged exchange input. Transient network, HTTP status and throttling rules, and each provider's attempt budget, remain unchanged.
+
+Default/Lazy source binding also covers customer subclasses. Each request saves chain routing state separately, without cloning the customer object; retrieval and invalidation still call its inherited or overridden methods on that object. Nested chains share leaf caches, and routing state is restored after the operation even when a customer method throws.
+
+The SDK uses the internal `captureCredentialSource()` entry point and captures any newly selected nested source after each refresh. The existing internal `bindCredentialSource()` method retains its clone and original-class/subclass return behavior, including customer `self` return types; SDK requests do not invoke it or customer `__clone` hooks.
+
+Source operations capture the updated source and restore shared routing state before returning the original value or propagating an exception. This also keeps refresh failures safe on PHP 5.5. If source capture itself fails, shared state is still restored and that original capture error takes precedence, preserving the native exception chain when both operations fail.
+
+AssumeRole, OIDC and SAML share response diagnostics and validation. HTTP errors and HTTP200 TOP/root business errors retain the real status, business code, message, RequestId and an independent body snapshot. `Result.Credentials` must be an object with nonempty string AK, SK and SessionToken. Supplied `CurrentTime`, `Expiration` and `ExpiredTime` must be valid RFC3339 timestamps; validation completes before cache updates. BP built-in STS providers retain their required expiry contract, preferring Expiration and accepting ExpiredTime. Business Endpoint is not a fallback for STS Endpoint, and existing region/proxy/TLS precedence is preserved.
+
+Built-in cached providers expose optional `invalidateCredentials()`. Default/Lazy/CLI delegate to the actual source; business requests freeze the successful Default chain source so interleaved asynchronous requests invalidate the correct provider. STS/OIDC/SAML/ECS clear memory credentials. SSO skips rejected profile STS credentials and reloads the OAuth disk snapshot without deleting the file. Console-login retains its rejected-token marker across repeated invalidation and preserves disk token rotation recovery. Custom providers need no additional methods.
+
 The Byteplus PHP SDK supports explicit credentials and `CredentialProvider`-based automatic resolution.
 
 ### Credential Providers Overview
@@ -128,11 +140,12 @@ $config = \Byteplus\Common\Configuration::getDefaultConfiguration()
 
 ### AssumeRole
 
-AssumeRole provides dynamic credentials. `StsProvider::getCredentials()` caches the returned credentials and refreshes them 60 seconds before `ExpiredTime`. It validates the required STS fields and retries transient failures. The default endpoint and signing region are `sts.ap-southeast-1.byteplusapi.com` and `ap-southeast-1`.
+AssumeRole provides dynamic credentials. `StsProvider::getCredentials()` validates and caches returned credentials, preferring `Expiration` and accepting `ExpiredTime`, then refreshes 60 seconds before expiry. AK, SK and SessionToken must be nonempty strings, supplied timestamps must be valid, and malformed `ResponseMetadata.Error` is rejected. The default endpoint and signing region are `sts.ap-southeast-1.byteplusapi.com` and `ap-southeast-1`.
 
 For `StsProvider`, retryable HTTP statuses are exactly `429/500/502/503/504`;
 other HTTP statuses, including `501/505/599`, do not trigger status-based retries.
-Network/transport exceptions without a response can also be retried.
+Transient network exceptions without a response can also be retried; cancellation and TLS failures stop.
+OIDC/SAML form STS retains HTTP429 and all 5xx retries, with its original total-attempt semantics.
 
 > ⚠️ **Notes**
 >
