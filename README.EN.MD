@@ -2,6 +2,11 @@ English | [中文](README.md)
 
 # Byteplus SDK for PHP
 
+> BytePlus unified PHP SDK v2 (`byteplus_sdk/byteplus-php-sdk-v2`), generated from OpenAPI. **New PHP projects should use this package.** The legacy `byteplus-sdk-php` remains supported for existing integrations.
+>
+> - Install: `composer require byteplus_sdk/byteplus-php-sdk-v2`, see below
+> - Official docs: [SDK Integration Guide (English)](./docs/0-Overview.md) | [中文](./docs/0-Overview-zh.md)
+
 ## Requirements
 
 PHP 5.5 and later
@@ -15,7 +20,7 @@ To install the bindings via [Composer](http://getcomposer.org/), add the followi
 ```
 {
   "require": {
-    "byteplus_sdk/byteplus-php-sdk-v2": "v1.0.0"
+    "byteplus_sdk/byteplus-php-sdk-v2": "^1.0"
   }
 }
 ```
