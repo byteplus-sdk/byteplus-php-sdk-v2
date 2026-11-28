@@ -20,7 +20,7 @@ To install the bindings via [Composer](http://getcomposer.org/), add the followi
 ```
 {
   "require": {
-    "byteplus_sdk/byteplus-php-sdk-v2": "^1.0"
+    "byteplus_sdk/byteplus-php-sdk-v2": "v1.0.15"
   }
 }
 ```
