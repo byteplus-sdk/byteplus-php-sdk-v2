@@ -1,0 +1,12 @@
+{
+  "actions": [
+    "QueryPns",
+    "BindAxb",
+    "BindAxyb",
+    "CreateVoiceTask",
+    "LiftPns"
+  ],
+  "description": "VS: added BindAxb, BindAxyb, CreateVoiceTask, LiftPns, QueryPns",
+  "modules": "service/vs",
+  "type": "feature"
+}
