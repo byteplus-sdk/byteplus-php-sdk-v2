@@ -29,7 +29,6 @@ class ConvertBGPConfigForCreateVpnConnectionInput implements ModelInterface, Arr
       */
     protected static $swaggerTypes = [
         'local_bgp_ip' => 'string',
-        'local_bgp_ip' => 'string',
         'tunnel_cidr' => 'string'
     ];
 
@@ -39,7 +38,6 @@ class ConvertBGPConfigForCreateVpnConnectionInput implements ModelInterface, Arr
       * @var string[]
       */
     protected static $swaggerFormats = [
-        'local_bgp_ip' => null,
         'local_bgp_ip' => null,
         'tunnel_cidr' => null
     ];
@@ -71,7 +69,6 @@ class ConvertBGPConfigForCreateVpnConnectionInput implements ModelInterface, Arr
      * @var string[]
      */
     protected static $attributeMap = [
-        'local_bgp_ip' => 'LocalBgpIP',
         'local_bgp_ip' => 'LocalBgpIp',
         'tunnel_cidr' => 'TunnelCidr'
     ];
@@ -83,7 +80,6 @@ class ConvertBGPConfigForCreateVpnConnectionInput implements ModelInterface, Arr
      */
     protected static $setters = [
         'local_bgp_ip' => 'setLocalBgpIp',
-        'local_bgp_ip' => 'setLocalBgpIp',
         'tunnel_cidr' => 'setTunnelCidr'
     ];
 
@@ -93,7 +89,6 @@ class ConvertBGPConfigForCreateVpnConnectionInput implements ModelInterface, Arr
      * @var string[]
      */
     protected static $getters = [
-        'local_bgp_ip' => 'getLocalBgpIp',
         'local_bgp_ip' => 'getLocalBgpIp',
         'tunnel_cidr' => 'getTunnelCidr'
     ];
@@ -129,16 +124,6 @@ class ConvertBGPConfigForCreateVpnConnectionInput implements ModelInterface, Arr
         return self::$getters;
     }
 
-    /**
-     * The original name of the model.
-     *
-     * @return string
-     */
-    public function getModelName()
-    {
-        return self::$swaggerModelName;
-    }
-
     
 
     
@@ -158,7 +143,6 @@ class ConvertBGPConfigForCreateVpnConnectionInput implements ModelInterface, Arr
      */
     public function __construct($data = null)
     {
-        $this->container['local_bgp_ip'] = isset($data['local_bgp_ip']) ? $data['local_bgp_ip'] : null;
         $this->container['local_bgp_ip'] = isset($data['local_bgp_ip']) ? $data['local_bgp_ip'] : null;
         $this->container['tunnel_cidr'] = isset($data['tunnel_cidr']) ? $data['tunnel_cidr'] : null;
     }
@@ -186,30 +170,6 @@ class ConvertBGPConfigForCreateVpnConnectionInput implements ModelInterface, Arr
         return count($this->listInvalidProperties()) === 0;
     }
 
-
-    /**
-     * Gets local_bgp_ip
-     *
-     * @return string
-     */
-    public function getLocalBgpIp()
-    {
-        return $this->container['local_bgp_ip'];
-    }
-
-    /**
-     * Sets local_bgp_ip
-     *
-     * @param string $local_bgp_ip local_bgp_ip
-     *
-     * @return $this
-     */
-    public function setLocalBgpIp($local_bgp_ip)
-    {
-        $this->container['local_bgp_ip'] = $local_bgp_ip;
-
-        return $this;
-    }
 
     /**
      * Gets local_bgp_ip

@@ -124,16 +124,6 @@ class RemedyStrategyForListRemedyConfigsOutput implements ModelInterface, ArrayA
         return self::$getters;
     }
 
-    /**
-     * The original name of the model.
-     *
-     * @return string
-     */
-    public function getModelName()
-    {
-        return self::$swaggerModelName;
-    }
-
     const TYPE_NOTIFY = 'Notify';
     const TYPE_CORDON_NODE = 'CordonNode';
     const TYPE_DRAIN_NODE = 'DrainNode';

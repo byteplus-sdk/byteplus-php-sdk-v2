@@ -149,16 +149,6 @@ class BgpInfoForDescribeVpnConnectionAttributesOutput implements ModelInterface,
         return self::$getters;
     }
 
-    /**
-     * The original name of the model.
-     *
-     * @return string
-     */
-    public function getModelName()
-    {
-        return self::$swaggerModelName;
-    }
-
     const SESSION_STATUS_UP = 'Up';
     const SESSION_STATUS_DOWN = 'Down';
     

@@ -129,16 +129,6 @@ class RuleForListRemedyConfigsOutput implements ModelInterface, ArrayAccess
         return self::$getters;
     }
 
-    /**
-     * The original name of the model.
-     *
-     * @return string
-     */
-    public function getModelName()
-    {
-        return self::$swaggerModelName;
-    }
-
     const FAULT_TYPE_GPU_FAULT = 'GPUFault';
     const FAULT_TYPE_NODE_FAULT = 'NodeFault';
     const FAULT_TYPE_SYSTEM_FAULT = 'SystemFault';

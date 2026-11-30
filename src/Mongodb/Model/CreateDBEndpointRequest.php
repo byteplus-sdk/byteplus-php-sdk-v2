@@ -149,16 +149,6 @@ class CreateDBEndpointRequest implements ModelInterface, ArrayAccess
         return self::$getters;
     }
 
-    /**
-     * The original name of the model.
-     *
-     * @return string
-     */
-    public function getModelName()
-    {
-        return self::$swaggerModelName;
-    }
-
     const NETWORK_TYPE__PRIVATE = 'Private';
     const NETWORK_TYPE__PUBLIC = 'Public';
     const NETWORK_TYPE_INNER_PLB = 'InnerPLB';
