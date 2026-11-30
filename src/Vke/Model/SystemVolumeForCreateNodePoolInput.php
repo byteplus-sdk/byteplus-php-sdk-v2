@@ -134,16 +134,6 @@ class SystemVolumeForCreateNodePoolInput implements ModelInterface, ArrayAccess
         return self::$getters;
     }
 
-    /**
-     * The original name of the model.
-     *
-     * @return string
-     */
-    public function getModelName()
-    {
-        return self::$swaggerModelName;
-    }
-
     const TYPE_ESSD = 'ESSD';
     const TYPE_ESSD_PL0 = 'ESSD_PL0';
     const TYPE_ESSD_FLEX_PL = 'ESSD_FlexPL';

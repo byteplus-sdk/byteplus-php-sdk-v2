@@ -199,16 +199,6 @@ class DescribeDBInstancesRequest implements ModelInterface, ArrayAccess
         return self::$getters;
     }
 
-    /**
-     * The original name of the model.
-     *
-     * @return string
-     */
-    public function getModelName()
-    {
-        return self::$swaggerModelName;
-    }
-
     const DB_ENGINE_MONGO_DB = 'MongoDB';
     const DB_ENGINE_VERSION_MONGO_DB_4_0 = 'MongoDB_4_0';
     const DB_ENGINE_VERSION_MONGO_DB_4_2 = 'MongoDB_4_2';

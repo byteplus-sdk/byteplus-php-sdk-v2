@@ -259,16 +259,6 @@ class DBInstanceForDescribeDBInstanceDetailOutput implements ModelInterface, Arr
         return self::$getters;
     }
 
-    /**
-     * The original name of the model.
-     *
-     * @return string
-     */
-    public function getModelName()
-    {
-        return self::$swaggerModelName;
-    }
-
     const CHARGE_STATUS_NORMAL = 'Normal';
     const CHARGE_STATUS_OVERDUE = 'Overdue';
     const CHARGE_STATUS_WAITING_PAID = 'WaitingPaid';

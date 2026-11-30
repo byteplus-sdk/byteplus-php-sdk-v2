@@ -179,16 +179,6 @@ class DescribeVpnConnectionsRequest implements ModelInterface, ArrayAccess
         return self::$getters;
     }
 
-    /**
-     * The original name of the model.
-     *
-     * @return string
-     */
-    public function getModelName()
-    {
-        return self::$swaggerModelName;
-    }
-
     const ATTACH_STATUS_ATTACHED = 'Attached';
     const ATTACH_STATUS_ATTACHING = 'Attaching';
     const ATTACH_STATUS_DETACHED = 'Detached';

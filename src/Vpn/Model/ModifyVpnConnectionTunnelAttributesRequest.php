@@ -154,16 +154,6 @@ class ModifyVpnConnectionTunnelAttributesRequest implements ModelInterface, Arra
         return self::$getters;
     }
 
-    /**
-     * The original name of the model.
-     *
-     * @return string
-     */
-    public function getModelName()
-    {
-        return self::$swaggerModelName;
-    }
-
     const DPD_ACTION_NONE = 'none';
     const DPD_ACTION_CLEAR = 'clear';
     const DPD_ACTION_HOLD = 'hold';

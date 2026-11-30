@@ -164,16 +164,6 @@ class BackupForDescribeBackupsOutput implements ModelInterface, ArrayAccess
         return self::$getters;
     }
 
-    /**
-     * The original name of the model.
-     *
-     * @return string
-     */
-    public function getModelName()
-    {
-        return self::$swaggerModelName;
-    }
-
     const BACKUP_DOWNLOAD_STATUS_NOT_DOWN_LOAD = 'NotDownLoad';
     const BACKUP_DOWNLOAD_STATUS_SUCCESS = 'Success';
     const BACKUP_DOWNLOAD_STATUS_RUNNING = 'Running';
