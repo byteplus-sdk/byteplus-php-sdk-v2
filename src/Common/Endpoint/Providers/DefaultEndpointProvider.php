@@ -85,7 +85,7 @@ class DefaultEndpointProvider extends EndpointProvider
             'rabbitmq'       => new ServiceEndpointInfo('rabbitmq', false, false),
             'redis' => new ServiceEndpointInfo('redis', false, true),
             'vod'            => new ServiceEndpointInfo('vod', false, false),
-            'vs'             => new ServiceEndpointInfo('vs', true, false),
+            'vs' => new ServiceEndpointInfo('vs', true, false),
             'mse' => new ServiceEndpointInfo('mse', false, false),
         ];
     }
