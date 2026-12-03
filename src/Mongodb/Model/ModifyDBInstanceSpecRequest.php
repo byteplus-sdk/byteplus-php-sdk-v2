@@ -149,16 +149,6 @@ class ModifyDBInstanceSpecRequest implements ModelInterface, ArrayAccess
         return self::$getters;
     }
 
-    /**
-     * The original name of the model.
-     *
-     * @return string
-     */
-    public function getModelName()
-    {
-        return self::$swaggerModelName;
-    }
-
     const INSTANCE_TYPE_REPLICA_SET = 'ReplicaSet';
     const INSTANCE_TYPE_SHARDED_CLUSTER = 'ShardedCluster';
     

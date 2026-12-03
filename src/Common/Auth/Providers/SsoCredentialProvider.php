@@ -14,6 +14,19 @@ use Byteplus\Common\Endpoint\EndpointProvider;
  * when the CLI config profile `mode` is `sso`. It is not part of the public credential
  * provider API and its constructor signature, behavior, and stability are subject to
  * change without notice. Do not instantiate this class directly.
+ *
+ * Contract:
+ *   - The SSO token cache is re-read from disk whenever credentials need to be
+ *     renewed, so tokens written back by `bp` or other processes are reused. A
+ *     deleted cache (`bp sso logout`) is an error; the in-memory refresh_token
+ *     is never reused.
+ *   - Fast path: a cached access_token outside the 60-second expiry buffer is
+ *     used as is; Portal GetRoleCredentials is still called for the STS triple.
+ *   - Slow path: OAuth refresh. By default the new token is kept in memory
+ *     only. When persistence is enabled the token is written back following
+ *     the shared cache protocol ({@see CliTokenCacheStore}) before Portal
+ *     GetRoleCredentials is called. Role STS credentials are kept in memory
+ *     only and config.json is never written.
  */
 class SsoCredentialProvider extends Provider
 {
@@ -22,9 +35,16 @@ class SsoCredentialProvider extends Provider
     const DEFAULT_HTTP_TIMEOUT = 30;
     const DEFAULT_MAX_RETRIES = 3;
     const DEFAULT_RETRY_INTERVAL = 1;
+    const EXPIRE_BUFFER_SECONDS = 60;
     const OAUTH_BASE_URL_TEMPLATE = 'https://cloudidentity-oauth.%s.bytepluses.com';
     const PORTAL_BASE_URL_TEMPLATE = 'https://cloudidentity-portal.%s.bytepluses.com';
     const PORTAL_ACCESS_TOKEN_HEADER = 'x-bd-cloudidentity-bearer-token';
+
+    // Members compared before write-back to detect a cache updated by another process.
+    private static $baselineKeys = [
+        'start_url', 'session_name', 'client_id', 'client_secret',
+        'access_token', 'refresh_token', 'expires_at',
+    ];
 
     private $profileData;
     private $profileName;
@@ -32,7 +52,13 @@ class SsoCredentialProvider extends Provider
     private $cacheDir;
     private $cachedCredentials;
     private $expirationTime;
-    private $tokenCache;
+    // OAuth / Portal base URLs; null uses the regional templates above.
+    private $oauthBaseUrl = null;
+    private $portalBaseUrl = null;
+    private $persistTokenCache = false;
+    private $lastRefreshed = false;
+    private $lastPersisted = false;
+    private $lastPersistError = null;
 
     public function __construct($profileData, $profileName, $config, $cacheDir)
     {
@@ -41,7 +67,36 @@ class SsoCredentialProvider extends Provider
         $this->config = $config;
         $this->cacheDir = $cacheDir;
         $this->expirationTime = null;
-        $this->tokenCache = null;
+    }
+
+    /**
+     * Enables writing refreshed OAuth tokens back to the SSO token cache.
+     */
+    public function setPersistTokenCache($persist)
+    {
+        $this->persistTokenCache = (bool) $persist;
+        return $this;
+    }
+
+    /**
+     * Returns the outcome of the latest renewal:
+     * ['refreshed' => bool, 'persisted' => bool, 'persist_error' => ApiException|null].
+     */
+    public function getLastRefreshOutcome()
+    {
+        return [
+            'refreshed' => $this->lastRefreshed,
+            'persisted' => $this->lastPersisted,
+            'persist_error' => $this->lastPersistError,
+        ];
+    }
+
+    public function invalidateCredentials()
+    {
+        $this->cachedCredentials = null;
+        $this->expirationTime = 0;
+        // Ignore rejected profile STS credentials; reload the OAuth disk snapshot.
+        $this->profileData['sts-expiration'] = 0;
     }
 
     public function getCredentials()
@@ -57,6 +112,10 @@ class SsoCredentialProvider extends Provider
 
     private function retrieve()
     {
+        $this->lastRefreshed = false;
+        $this->lastPersisted = false;
+        $this->lastPersistError = null;
+
         // Fast path: use cached STS credentials from the CLI profile if still valid.
         $fastResult = $this->useStsCredentialsIfValid();
         if ($fastResult !== null) {
@@ -65,53 +124,21 @@ class SsoCredentialProvider extends Provider
 
         list($sessionName, $startURL, $region) = $this->resolveSsoSession();
         $tokenPath = $this->resolveTokenCachePath($startURL, $sessionName);
-        if ($this->tokenCache === null) {
-            $this->tokenCache = $this->loadTokenCache($tokenPath);
-        }
+        // Always reload from disk so tokens refreshed by other processes are
+        // reused and a deleted cache (logout) is never revived from memory.
+        $content = $this->readTokenCacheFile($tokenPath);
+        $tokenCache = $this->decodeTokenCache($content, $tokenPath);
 
-        $accessToken = isset($this->tokenCache['access_token']) && is_string($this->tokenCache['access_token'])
-            ? trim($this->tokenCache['access_token']) : '';
+        $accessToken = isset($tokenCache['access_token']) && is_string($tokenCache['access_token'])
+            ? trim($tokenCache['access_token']) : '';
         if ($accessToken === '') {
             throw new ApiException(
                 self::PROVIDER_NAME . ": sso token cache file {$tokenPath} did not contain access_token; please run 'bp sso login' to re-authenticate"
             );
         }
 
-        if ($this->isTokenExpired($this->tokenCache)) {
-            try {
-                $accessToken = $this->refreshAccessToken($this->tokenCache, $tokenPath, $region);
-            } catch (InvalidGrantApiException $e) {
-                // Fallback: a concurrent `bp sso login` or another SDK process may
-                // have rotated the cache under us. Reload the disk file once; if
-                // the disk refresh_token differs, retry the OAuth call exactly
-                // once with the disk state. Otherwise surface an actionable error.
-                $diskCache = $this->loadTokenCache($tokenPath);
-                $diskRT = isset($diskCache['refresh_token']) && is_string($diskCache['refresh_token'])
-                    ? trim($diskCache['refresh_token']) : '';
-                $memRT = isset($this->tokenCache['refresh_token']) && is_string($this->tokenCache['refresh_token'])
-                    ? trim($this->tokenCache['refresh_token']) : '';
-                if ($diskRT === '' || $diskRT === $memRT) {
-                    throw new ApiException(
-                        self::PROVIDER_NAME . ": sso refresh token was rejected and the disk cache holds no fresher token; please run 'bp sso login' to re-authenticate. underlying error: "
-                            . $e->getMessage()
-                    );
-                }
-                $diskAccessToken = isset($diskCache['access_token']) && is_string($diskCache['access_token'])
-                    ? trim($diskCache['access_token']) : '';
-                if ($diskAccessToken !== '' && !$this->isTokenExpired($diskCache)) {
-                    $this->tokenCache = $diskCache;
-                    return $this->getRoleCredentials($diskAccessToken, $region);
-                }
-                try {
-                    $accessToken = $this->refreshAccessToken($diskCache, $tokenPath, $region);
-                    $this->tokenCache = $diskCache;
-                } catch (InvalidGrantApiException $e2) {
-                    throw new ApiException(
-                        self::PROVIDER_NAME . ": sso refresh token rejected; reloaded disk cache but the new refresh token was also rejected; please run 'bp sso login' to re-authenticate. underlying error: "
-                            . $e2->getMessage()
-                    );
-                }
-            }
+        if ($this->isTokenExpired($tokenCache)) {
+            $accessToken = $this->refreshAccessToken($tokenCache, $tokenPath, $region, $content);
         }
 
         return $this->getRoleCredentials($accessToken, $region);
@@ -195,36 +222,29 @@ class SsoCredentialProvider extends Provider
             );
         }
 
-        $fileName = $this->tokenCacheFileName($startURL, $sessionName);
-        $tokenPath = $this->cacheDir . DIRECTORY_SEPARATOR . $fileName;
-
-        if ($this->tokenCache === null && !file_exists($tokenPath)) {
-            throw new ApiException(
-                self::PROVIDER_NAME . ": sso token cache file {$tokenPath} does not exist; please run 'bp sso login' to re-authenticate"
-            );
-        }
-
-        return $tokenPath;
+        return CliTokenCacheStore::ssoTokenCachePath($this->cacheDir, $startURL, $sessionName);
     }
 
-    private function tokenCacheFileName($startURL, $sessionName)
-    {
-        $payload = json_encode([
-            'start_url' => $startURL,
-            'session_name' => $sessionName,
-        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-        return sha1($payload) . '.json';
-    }
-
-    private function loadTokenCache($tokenPath)
+    private function readTokenCacheFile($tokenPath)
     {
         $content = @file_get_contents($tokenPath);
         if ($content === false) {
+            clearstatcache(true, $tokenPath);
+            if (!file_exists($tokenPath)) {
+                throw new ApiException(
+                    self::PROVIDER_NAME . ": sso token cache file {$tokenPath} does not exist; please run 'bp sso login' to re-authenticate"
+                );
+            }
             throw new ApiException(
                 self::PROVIDER_NAME . ": failed to read sso token cache file {$tokenPath}; please run 'bp sso login' to re-authenticate"
             );
         }
 
+        return $content;
+    }
+
+    private function decodeTokenCache($content, $tokenPath)
+    {
         if (trim($content) === '') {
             throw new ApiException(
                 self::PROVIDER_NAME . ": sso token cache file {$tokenPath} was empty; please run 'bp sso login' to re-authenticate"
@@ -256,10 +276,15 @@ class SsoCredentialProvider extends Provider
             );
         }
 
-        return time() >= $ts;
+        return time() >= $ts - self::EXPIRE_BUFFER_SECONDS;
     }
 
-    private function refreshAccessToken(&$tokenCache, $tokenPath, $region)
+    /**
+     * Refreshes the OAuth access token and returns it. The new token is kept
+     * in memory; with persistence enabled it is also written back to the
+     * cache (failures are recorded, never thrown).
+     */
+    private function refreshAccessToken($tokenCache, $tokenPath, $region, $baselineContent)
     {
         $refreshToken = isset($tokenCache['refresh_token']) && is_string($tokenCache['refresh_token'])
             ? trim($tokenCache['refresh_token']) : '';
@@ -293,7 +318,7 @@ class SsoCredentialProvider extends Provider
             );
         }
 
-        $oauthURL = sprintf(self::OAUTH_BASE_URL_TEMPLATE, $region) . '/token';
+        $oauthURL = ($this->oauthBaseUrl !== null ? $this->oauthBaseUrl : sprintf(self::OAUTH_BASE_URL_TEMPLATE, $region)) . '/token';
         $requestBody = json_encode([
             'grant_type' => 'refresh_token',
             'client_id' => $clientId,
@@ -301,7 +326,14 @@ class SsoCredentialProvider extends Provider
             'refresh_token' => $refreshToken,
         ]);
 
-        $responseBody = $this->doPost($oauthURL, $requestBody);
+        try {
+            $responseBody = $this->doPost($oauthURL, $requestBody);
+        } catch (InvalidGrantApiException $e) {
+            throw new ApiException(
+                self::PROVIDER_NAME . ": sso refresh token has been rejected by the authorization server; please run 'bp sso login' to re-authenticate. underlying error: "
+                    . $e->getMessage()
+            );
+        }
         $response = json_decode($responseBody, true);
         if (!is_array($response)) {
             throw new ApiException(
@@ -324,14 +356,24 @@ class SsoCredentialProvider extends Provider
             );
         }
 
-        // Update token cache
-        $tokenCache['access_token'] = $newAccessToken;
-        if (isset($response['refresh_token']) && is_string($response['refresh_token']) && trim($response['refresh_token']) !== '') {
-            $tokenCache['refresh_token'] = $response['refresh_token'];
+        $this->lastRefreshed = true;
+        if ($this->persistTokenCache) {
+            $patch = [
+                'access_token' => CliTokenCacheStore::encodeString($newAccessToken),
+                'expires_at' => CliTokenCacheStore::encodeString(gmdate('Y-m-d\TH:i:s\Z', time() + $expiresIn)),
+            ];
+            // refresh_token is only updated when the server returned a new value.
+            if (isset($response['refresh_token']) && is_string($response['refresh_token']) && trim($response['refresh_token']) !== '') {
+                $patch['refresh_token'] = CliTokenCacheStore::encodeString($response['refresh_token']);
+            }
+            list($this->lastPersisted, $this->lastPersistError) = CliTokenCacheStore::persistRefreshedToken(
+                $tokenPath,
+                $baselineContent,
+                self::$baselineKeys,
+                $patch,
+                self::PROVIDER_NAME
+            );
         }
-        $tokenCache['expires_at'] = gmdate('Y-m-d\TH:i:s\Z', time() + $expiresIn);
-
-        $this->saveTokenCache($tokenPath, $tokenCache);
 
         return $newAccessToken;
     }
@@ -352,7 +394,7 @@ class SsoCredentialProvider extends Provider
             );
         }
 
-        $portalURL = sprintf(self::PORTAL_BASE_URL_TEMPLATE, $region)
+        $portalURL = ($this->portalBaseUrl !== null ? $this->portalBaseUrl : sprintf(self::PORTAL_BASE_URL_TEMPLATE, $region))
             . '/federation/credentials'
             . '?account_id=' . urlencode($accountId)
             . '&role_name=' . urlencode($roleName);
@@ -504,41 +546,6 @@ class SsoCredentialProvider extends Provider
             }
         }
         throw $lastError;
-    }
-
-    private function saveTokenCache($tokenPath, $tokenCache)
-    {
-        $dir = dirname($tokenPath);
-        if (!is_dir($dir)) {
-            @mkdir($dir, 0700, true);
-        }
-
-        $json = json_encode($tokenCache, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
-        if ($json === false) {
-            // SSO refresh contract requires the disk write to succeed so other PHP
-            // processes can reuse the rotated token; throw loudly here, unlike the
-            // console-login provider which can silently fall back to in-memory
-            // credentials and let the next process re-refresh.
-            throw new ApiException(
-                self::PROVIDER_NAME . ": failed to encode sso token cache for {$tokenPath}"
-            );
-        }
-        $tmpFile = $tokenPath . '.tmp.' . getmypid();
-
-        if (@file_put_contents($tmpFile, $json) === false) {
-            throw new ApiException(
-                self::PROVIDER_NAME . ": failed to write sso token cache file {$tokenPath}"
-            );
-        }
-
-        @chmod($tmpFile, 0600);
-
-        if (!@rename($tmpFile, $tokenPath)) {
-            @unlink($tmpFile);
-            throw new ApiException(
-                self::PROVIDER_NAME . ": failed to update sso token cache file {$tokenPath}"
-            );
-        }
     }
 
     /**

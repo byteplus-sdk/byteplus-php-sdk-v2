@@ -149,16 +149,6 @@ class DBAddressForDescribeDBEndpointOutput implements ModelInterface, ArrayAcces
         return self::$getters;
     }
 
-    /**
-     * The original name of the model.
-     *
-     * @return string
-     */
-    public function getModelName()
-    {
-        return self::$swaggerModelName;
-    }
-
     const ADDRESS_TYPE_PRIMARY = 'Primary';
     const ADDRESS_TYPE_SECONDARY = 'Secondary';
     const ADDRESS_TYPE_HIDDEN = 'Hidden';

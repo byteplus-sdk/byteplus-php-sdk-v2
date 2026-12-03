@@ -1,5 +1,18 @@
 {
   "name": "byteplus_sdk/byteplus-php-sdk-v2",
+  "description": "BytePlus unified PHP SDK v2 covering current cloud services. New projects should use this package; the legacy byteplus-sdk-php remains supported for existing integrations.",
+  "keywords": [
+    "byteplus",
+    "cloud",
+    "sdk",
+    "php",
+    "openapi"
+  ],
+  "homepage": "https://github.com/byteplus-sdk/byteplus-php-sdk-v2",
+  "support": {
+    "issues": "https://github.com/byteplus-sdk/byteplus-php-sdk-v2/issues",
+    "source": "https://github.com/byteplus-sdk/byteplus-php-sdk-v2"
+  },
   "require": {
     "php": ">=5.5",
     "ext-curl": "*",

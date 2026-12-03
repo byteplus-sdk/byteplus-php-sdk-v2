@@ -214,16 +214,6 @@ class CreateVpnConnectionRequest implements ModelInterface, ArrayAccess
         return self::$getters;
     }
 
-    /**
-     * The original name of the model.
-     *
-     * @return string
-     */
-    public function getModelName()
-    {
-        return self::$swaggerModelName;
-    }
-
     const ATTACH_TYPE_VPN_GATEWAY = 'VpnGateway';
     const ATTACH_TYPE_TRANSIT_ROUTER = 'TransitRouter';
     const DPD_ACTION_NONE = 'none';

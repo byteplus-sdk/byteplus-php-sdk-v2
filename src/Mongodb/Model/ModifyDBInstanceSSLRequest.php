@@ -124,16 +124,6 @@ class ModifyDBInstanceSSLRequest implements ModelInterface, ArrayAccess
         return self::$getters;
     }
 
-    /**
-     * The original name of the model.
-     *
-     * @return string
-     */
-    public function getModelName()
-    {
-        return self::$swaggerModelName;
-    }
-
     const SSL_ACTION_OPEN = 'Open';
     const SSL_ACTION_CLOSE = 'Close';
     const SSL_ACTION_UPDATE = 'Update';

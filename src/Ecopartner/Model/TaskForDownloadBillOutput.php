@@ -174,16 +174,6 @@ class TaskForDownloadBillOutput implements ModelInterface, ArrayAccess
         return self::$getters;
     }
 
-    /**
-     * The original name of the model.
-     *
-     * @return string
-     */
-    public function getModelName()
-    {
-        return self::$swaggerModelName;
-    }
-
     const BILL_TYPE_PAYABLE = 'payable';
     const BILL_TYPE_COLLECTIBLE = 'collectible';
     const EXPORT_TYPE_BILL_DETAILS = 'bill_details';
