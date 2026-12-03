@@ -209,16 +209,6 @@ class CreateVpnGatewayRequest implements ModelInterface, ArrayAccess
         return self::$getters;
     }
 
-    /**
-     * The original name of the model.
-     *
-     * @return string
-     */
-    public function getModelName()
-    {
-        return self::$swaggerModelName;
-    }
-
     const PERIOD_UNIT_MONTH = 'Month';
     const PERIOD_UNIT_YEAR = 'Year';
     

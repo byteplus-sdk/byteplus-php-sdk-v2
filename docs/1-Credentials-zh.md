@@ -30,6 +30,7 @@ Byteplus PHP SDK 同时支持显式凭证配置，以及基于 `CredentialProvid
 | `EnvironmentVariableCredentialProvider` | 从环境变量读取 | 否 | CI/CD、容器注入 |
 | `CLIConfigCredentialProvider` | 从 `~/.byteplus/config.json` 读取 | 视 mode 而定 | 复用 CLI 登录态或 profile |
 | `EcsRoleCredentialProvider` | 从 ECS IMDS 读取 | 是 | ECS 实例角色凭证 |
+| `CLIOrDefaultCredentialProvider` | 按 `bp` CLI 规则选择 profile，未选中时使用默认凭证链 | 取决于实际命中的 provider | 需要与 CLI profile 选择一致的工具 |
 | `DefaultCredentialProvider` | 默认凭证链封装 | 取决于实际命中的 provider | 业务代码不显式写 AK/SK |
 
 ### AK、SK 设置
@@ -382,11 +383,11 @@ $config = \Byteplus\Common\Configuration::getDefaultConfiguration()
 支持的 profile mode：
 
 - `ak` 或空（同时支持 `session-token` 字段以承载静态 STS 凭证）
-- `ramrolearn`，内部委托给 `StsProvider`；支持 `access-key`、`secret-key`、`role-name`、`account-id`，可选 `region`
+- `iamrole`，内部委托给 `StsProvider`；支持 `access-key`、`secret-key`、`role-name`、`account-id`，可选 `region`
 - `oidc`，内部委托给 `OidcCredentialProvider`
 - `ecsrole`，内部委托给 `EcsRoleCredentialProvider`
-- `sso`，从 CLI sso 缓存读取 STS 凭证；access token 过期时 SDK 自动通过 OAuth 续期，内部委托给 `SsoCredentialProvider`
-- `console-login`，从 CLI console-login 缓存读取 STS 凭证；access token 过期时 SDK 自动通过 OAuth `refresh_token` 续期，内部委托给 `ConsoleLoginCredentialProvider`
+- `sso`，从 CLI sso 缓存读取 STS 凭证；access token 过期时 SDK 默认在内存中通过 OAuth 续期（`refreshCliCredentials()` 可续期并写回缓存），内部委托给 `SsoCredentialProvider`
+- `console-login`，从 CLI console-login 缓存读取 STS 凭证；access token 过期时 SDK 默认在内存中通过 OAuth `refresh_token` 续期（`refreshCliCredentials()` 可续期并写回缓存），内部委托给 `ConsoleLoginCredentialProvider`
 
 ```php
 <?php
@@ -404,13 +405,69 @@ $config = \Byteplus\Common\Configuration::getDefaultConfiguration()
 
 #### 运行时刷新行为（sso / console-login）
 
-`sso` 与 `console-login` 模式下，SDK 在满足对应 Provider 的过期判定条件时刷新 access token，并在内存中维护刷新后的状态：
+`sso` 与 `console-login` 模式下，SDK 提供两种刷新方式：
 
-- **对象级内存缓存**：重复调用同一个 Provider 时，在其凭证有效窗口内复用缓存。
-- **共享磁盘缓存**：PHP SDK 与 `bp login` / `bp sso login` 共同写入缓存。SDK 先写临时文件，尝试设置 `0600` 权限，再通过支持原子替换的文件系统上的 `rename` 更新缓存。SSO 的编码、写入或 rename 失败会抛出异常；console-login 持久化为 best-effort，这些失败不会中止凭证获取。写入失败时不保证下一进程能复用本次刷新结果。
-- **SSO 轮换恢复**：收到 HTTP 400 `invalid_grant` 后只重读磁盘一次。恢复的前提是磁盘 refresh token 非空且与内存值不同；满足后，优先使用磁盘上非空且未过期的 access token，否则再调用一次 OAuth 刷新。该恢复流程最多发出两次 OAuth 刷新请求。磁盘 refresh token 未变化或为空、或再次收到 `invalid_grant` 时，返回包含 `bp sso login` 的错误提示。
-- **Console-login 轮换恢复**：收到 HTTP 400 `invalid_grant` 后也只重读磁盘一次，要求磁盘 refresh token 非空且已变化；随后复用有效的缓存凭证，或再尝试一次刷新。
-- **可操作的错误信息**：所有需要重新登录的错误路径都包含 `'bp login'`（console-login）或 `'bp sso login'`（sso），便于调用方向用户清晰说明下一步。
+- **默认（`new CLIConfigCredentialProvider(...)` / `DefaultCredentialProvider`）：只在内存中刷新**。每次需要续期时，SDK 都会重新读取 `~/.byteplus/login/cache/*.json`（console-login，或 `BYTEPLUS_LOGIN_CACHE_DIRECTORY`）或 `~/.byteplus/sso/cache/*.json`（SSO）；缓存中的 `access_token` 尚未进入到期窗口（60 秒）时直接使用，否则用缓存中的 `refresh_token` 调 OAuth 续期，结果只保存在内存中，不写任何文件（包括锁文件）。SSO 模式续期后再调 Portal `GetRoleCredentials` 获取 STS 三元组。同一个 Provider 对象在凭证有效期内复用内存中的凭证。
+- **主动刷新（`CLIConfigCredentialProvider::refreshCliCredentials()`）：刷新并写回缓存**。适用于接入 CLI 凭证的命令行工具或脚本：在每次命令开始时调用，`access_token` 过期时续期并写回缓存，后续进程（包括默认方式）直接复用，不必每次都刷新。返回的 `CliRefreshResult` 提供 `getCredentials()`、`isRefreshed()`、`isPersisted()`、`getPersistError()`。其他 mode 直接返回凭证，`isRefreshed()` 为 `false`。
+
+主动刷新遵循 `bp` 与各语言 SDK 共用的共享缓存协议（实现见 [`CliTokenCacheStore.php`](../src/Common/Auth/Providers/CliTokenCacheStore.php)）：
+
+- 刷新 OAuth token 不加锁；写回时持有 `<缓存文件>.lock`（以 `fopen($lock, 'x')` 原子创建，只删除自己创建的锁）。锁已存在时跳过写回，不等待；锁文件超过 10 秒（按修改时间）视为残留，删除后再试一次。持锁后重读缓存。
+- 缓存已被删除（`bp logout` / `bp sso logout`）则不重建；缓存已被其他进程更新则放弃写回。这两种情况下 `isPersisted()` 为 `false`，`getPersistError()` 为 `null`。
+- 写回以磁盘上的最新内容为基底，只替换本次更新的顶层字段，其他字段（包括未知字段、大整数）按原始 JSON 文本保留；通过同目录临时文件（权限 `0600`，PHP 8.1+ 会 `fsync`）+ `rename` 整文件原子替换，多个进程并发写入时文件始终完整。
+- rename 前会再次确认锁仍属于本进程、缓存与持锁重读的内容一致，否则跳过写回（凭证照常返回）。这只能缩小、不能完全消除与 login/logout 并发时的窗口：极端时序下，logout 后缓存可能被写回一次，或一次新的 login 被覆盖；重新执行 `bp logout` / `bp login` 即可。
+- console-login 写回 `access_token`、`issued_at`、`expires_in`，`refresh_token` / `token_type` / `id_token` / `scope` 仅在服务端返回非空值时更新；SSO 写回 `access_token`、`expires_at`，`refresh_token` 仅在返回非空值时更新，且在调用 Portal 之前写回。
+- 目录不可写、磁盘已满等写回失败时，`getPersistError()` 给出原因；返回的凭证仍然可用，缓存文件保持原样，下一个进程会重新刷新。写回失败不会抛出异常。
+- 需要长期复用同一凭证对象（如常驻进程）时，可使用 `CLIConfigCredentialProvider::createPersistent($profileName, $configPath)`，首次获取与后续到期续期都会写回缓存，可通过 `getLastPersistError()` 查看最近一次写回失败原因。
+- SDK 不写 `config.json`；SSO 的角色 STS 只保存在内存中。
+- 供 CLI 类调用方使用的 `CliTokenCacheStore::saveTokenCacheFile($path, $json)` / `CliTokenCacheStore::removeTokenCacheFile($path)` 对应 login / logout：先删除锁文件，再写入或删除缓存，不等待锁。
+
+两种方式的共同行为：
+
+- **登出**：缓存被删除后，SDK 不会再用内存中的 `refresh_token` 续期；已经取得的 STS 在到期前仍可使用。
+- **refresh_token 失效**：服务端返回 `invalid_grant` 时，SDK 报错并提示重跑 `bp login`（console-login）或 `bp sso login`（SSO）。所有需要重新登录的错误路径都包含 `'bp login'` 或 `'bp sso login'`。
+
+```php
+<?php
+require_once(__DIR__ . '/vendor/autoload.php');
+
+use Byteplus\Common\Auth\Providers\CLIConfigCredentialProvider;
+
+// 默认配置文件；profile 优先级：BYTEPLUS_PROFILE > 配置中的 `current` > `default`
+$result = CLIConfigCredentialProvider::refreshCliCredentials();
+if ($result->getPersistError() !== null) {
+    // 凭证可用，只是未能写回缓存
+}
+$credentials = $result->getCredentials();
+echo $credentials['AccessKeyId'];
+```
+
+### CLI 或默认凭证提供者
+
+`CLIOrDefaultCredentialProvider` 按 `bp` CLI 执行命令时的规则选择凭证：选中 CLI profile 时使用该 profile，否则使用 SDK 默认凭证链。选择在构造函数中一次完成。
+
+1. 读取 CLI 配置文件：构造参数 `configPath` > `BYTEPLUS_CLI_CONFIG_FILE` > `~/.byteplus/config.json`（与 `CLIConfigCredentialProvider` 相同）。文件不存在、不可读或格式错误（JSON 非法，或顶层、`current`、`profiles`、profile 条目的 JSON 类型不符）时视为没有配置，与 CLI 一致。
+2. 显式传入的 `profileName`（去除首尾空白后非空）必须存在于配置中，否则抛出 `ApiException`：`profile '<name>' not found in config file.`。来源为 `explicit`。
+3. 未显式指定时，profile 名依次取配置中的 `current`、`BYTEPLUS_PROFILE`、`BYTEPLUS_CLI_PROFILE`（`current` 优先于环境变量）。该 profile 存在则使用（来源为 `current`、`env:BYTEPLUS_PROFILE` 或 `env:BYTEPLUS_CLI_PROFILE`）；不存在则使用默认凭证链。
+4. 选中的 profile 交给 `CLIConfigCredentialProvider` 解析，并显式传入 profile 名，因此 `BYTEPLUS_ACCESSKEY` / `BYTEPLUS_SECRETKEY` 等凭证环境变量不会覆盖该 profile。
+5. 未选中 profile 时，若 `BYTEPLUS_DISABLE_DEFAULT_CREDENTIALS=true`（精确匹配）则抛出 `ApiException`；否则使用 `DefaultCredentialProvider`（来源为 `default-chain`）。
+
+`getProfileName()` 返回选中的 profile（使用默认凭证链时为 `null`），`getSource()` 返回选择来源，`usesDefaultChain()` 表示是否使用默认凭证链。`sso` / `console-login` 的 token 只在内存中刷新，不写任何文件；需要刷新并写回 token 缓存时使用 `CLIConfigCredentialProvider::refreshCliCredentials()`。
+
+```php
+<?php
+require_once(__DIR__ . '/vendor/autoload.php');
+
+use Byteplus\Common\Auth\Providers\CLIOrDefaultCredentialProvider;
+
+$provider = new CLIOrDefaultCredentialProvider(); // 或 new CLIOrDefaultCredentialProvider("prod")
+// 例如输出 "current 'dev'" 或 "default-chain NULL"
+echo $provider->getSource(), ' ', var_export($provider->getProfileName(), true), PHP_EOL;
+
+$config = \Byteplus\Common\Configuration::getDefaultConfiguration()
+    ->setRegion("ap-southeast-1")
+    ->setCredentialProvider($provider);
+```
 
 ### ECS 角色凭证提供者
 

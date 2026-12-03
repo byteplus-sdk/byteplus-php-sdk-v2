@@ -159,16 +159,6 @@ class DescribeNormalLogsRequest implements ModelInterface, ArrayAccess
         return self::$getters;
     }
 
-    /**
-     * The original name of the model.
-     *
-     * @return string
-     */
-    public function getModelName()
-    {
-        return self::$swaggerModelName;
-    }
-
     const LOG_LEVEL_ERROR_LOG = 'ErrorLog';
     const LOG_LEVEL_RUNNING_LOG = 'RunningLog';
     const SORT_ASC = 'ASC';

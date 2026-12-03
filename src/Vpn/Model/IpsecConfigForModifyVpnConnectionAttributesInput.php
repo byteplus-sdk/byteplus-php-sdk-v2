@@ -134,16 +134,6 @@ class IpsecConfigForModifyVpnConnectionAttributesInput implements ModelInterface
         return self::$getters;
     }
 
-    /**
-     * The original name of the model.
-     *
-     * @return string
-     */
-    public function getModelName()
-    {
-        return self::$swaggerModelName;
-    }
-
     const AUTH_ALG_SHA1 = 'sha1';
     const AUTH_ALG_MD5 = 'md5';
     const AUTH_ALG_SHA256 = 'sha256';

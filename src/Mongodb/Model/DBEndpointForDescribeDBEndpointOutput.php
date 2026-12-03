@@ -154,16 +154,6 @@ class DBEndpointForDescribeDBEndpointOutput implements ModelInterface, ArrayAcce
         return self::$getters;
     }
 
-    /**
-     * The original name of the model.
-     *
-     * @return string
-     */
-    public function getModelName()
-    {
-        return self::$swaggerModelName;
-    }
-
     const ENDPOINT_TYPE_REPLICA_SET = 'ReplicaSet';
     const ENDPOINT_TYPE_SHARD = 'Shard';
     const ENDPOINT_TYPE_CONFIG_SERVER = 'ConfigServer';

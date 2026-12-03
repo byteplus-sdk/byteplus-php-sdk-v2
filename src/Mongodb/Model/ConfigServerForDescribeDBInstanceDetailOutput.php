@@ -154,16 +154,6 @@ class ConfigServerForDescribeDBInstanceDetailOutput implements ModelInterface, A
         return self::$getters;
     }
 
-    /**
-     * The original name of the model.
-     *
-     * @return string
-     */
-    public function getModelName()
-    {
-        return self::$swaggerModelName;
-    }
-
     const NODE_ROLE_PRIMARY = 'Primary';
     const NODE_ROLE_SECONDARY = 'Secondary';
     const NODE_ROLE_HIDDEN = 'Hidden';

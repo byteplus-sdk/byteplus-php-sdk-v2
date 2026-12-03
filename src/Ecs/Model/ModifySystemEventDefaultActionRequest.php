@@ -134,16 +134,6 @@ class ModifySystemEventDefaultActionRequest implements ModelInterface, ArrayAcce
         return self::$getters;
     }
 
-    /**
-     * The original name of the model.
-     *
-     * @return string
-     */
-    public function getModelName()
-    {
-        return self::$swaggerModelName;
-    }
-
     const DEFAULT_ACTION_COLD_MIGRATE = 'ColdMigrate';
     const DEFAULT_ACTION_REPLACE_DISK = 'ReplaceDisk';
     

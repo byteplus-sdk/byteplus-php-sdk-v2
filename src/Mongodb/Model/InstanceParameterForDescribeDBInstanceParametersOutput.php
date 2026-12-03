@@ -159,16 +159,6 @@ class InstanceParameterForDescribeDBInstanceParametersOutput implements ModelInt
         return self::$getters;
     }
 
-    /**
-     * The original name of the model.
-     *
-     * @return string
-     */
-    public function getModelName()
-    {
-        return self::$swaggerModelName;
-    }
-
     const PARAMETER_ROLE_UNKNOWN = 'Unknown';
     const PARAMETER_ROLE_NODE = 'Node';
     const PARAMETER_ROLE_SHARD = 'Shard';
