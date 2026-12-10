@@ -11,7 +11,7 @@ use ArrayAccess;
 use Byteplus\Common\ObjectSerializer;
 use Byteplus\Common\ModelInterface;
 
-class DescribeIpamCloudMonitorDimensionsResponse implements ModelInterface, ArrayAccess
+class WithdrawRouteEntriesFromDxgwResponse implements ModelInterface, ArrayAccess
 {
     const DISCRIMINATOR = null;
 
@@ -20,7 +20,7 @@ class DescribeIpamCloudMonitorDimensionsResponse implements ModelInterface, Arra
       *
       * @var string
       */
-    protected static $swaggerModelName = 'DescribeIpamCloudMonitorDimensionsResponse';
+    protected static $swaggerModelName = 'WithdrawRouteEntriesFromDxgwResponse';
 
     /**
       * Array of property to type mappings. Used for (de)serialization
@@ -28,8 +28,9 @@ class DescribeIpamCloudMonitorDimensionsResponse implements ModelInterface, Arra
       * @var string[]
       */
     protected static $swaggerTypes = [
+        'async_task_id' => 'string',
         'request_id' => 'string',
-        'values' => '\Byteplus\Vpc\Model\ValueForDescribeIpamCloudMonitorDimensionsOutput[]'
+        'route_table_id' => 'string'
     ];
 
     /**
@@ -38,8 +39,9 @@ class DescribeIpamCloudMonitorDimensionsResponse implements ModelInterface, Arra
       * @var string[]
       */
     protected static $swaggerFormats = [
+        'async_task_id' => null,
         'request_id' => null,
-        'values' => null
+        'route_table_id' => null
     ];
 
     /**
@@ -69,8 +71,9 @@ class DescribeIpamCloudMonitorDimensionsResponse implements ModelInterface, Arra
      * @var string[]
      */
     protected static $attributeMap = [
+        'async_task_id' => 'AsyncTaskId',
         'request_id' => 'RequestId',
-        'values' => 'Values'
+        'route_table_id' => 'RouteTableId'
     ];
 
     /**
@@ -79,8 +82,9 @@ class DescribeIpamCloudMonitorDimensionsResponse implements ModelInterface, Arra
      * @var string[]
      */
     protected static $setters = [
+        'async_task_id' => 'setAsyncTaskId',
         'request_id' => 'setRequestId',
-        'values' => 'setValues'
+        'route_table_id' => 'setRouteTableId'
     ];
 
     /**
@@ -89,8 +93,9 @@ class DescribeIpamCloudMonitorDimensionsResponse implements ModelInterface, Arra
      * @var string[]
      */
     protected static $getters = [
+        'async_task_id' => 'getAsyncTaskId',
         'request_id' => 'getRequestId',
-        'values' => 'getValues'
+        'route_table_id' => 'getRouteTableId'
     ];
 
     /**
@@ -143,8 +148,9 @@ class DescribeIpamCloudMonitorDimensionsResponse implements ModelInterface, Arra
      */
     public function __construct($data = null)
     {
+        $this->container['async_task_id'] = isset($data['async_task_id']) ? $data['async_task_id'] : null;
         $this->container['request_id'] = isset($data['request_id']) ? $data['request_id'] : null;
-        $this->container['values'] = isset($data['values']) ? $data['values'] : null;
+        $this->container['route_table_id'] = isset($data['route_table_id']) ? $data['route_table_id'] : null;
     }
 
     /**
@@ -172,6 +178,30 @@ class DescribeIpamCloudMonitorDimensionsResponse implements ModelInterface, Arra
 
 
     /**
+     * Gets async_task_id
+     *
+     * @return string
+     */
+    public function getAsyncTaskId()
+    {
+        return $this->container['async_task_id'];
+    }
+
+    /**
+     * Sets async_task_id
+     *
+     * @param string $async_task_id async_task_id
+     *
+     * @return $this
+     */
+    public function setAsyncTaskId($async_task_id)
+    {
+        $this->container['async_task_id'] = $async_task_id;
+
+        return $this;
+    }
+
+    /**
      * Gets request_id
      *
      * @return string
@@ -196,25 +226,25 @@ class DescribeIpamCloudMonitorDimensionsResponse implements ModelInterface, Arra
     }
 
     /**
-     * Gets values
+     * Gets route_table_id
      *
-     * @return \Byteplus\Vpc\Model\ValueForDescribeIpamCloudMonitorDimensionsOutput[]
+     * @return string
      */
-    public function getValues()
+    public function getRouteTableId()
     {
-        return $this->container['values'];
+        return $this->container['route_table_id'];
     }
 
     /**
-     * Sets values
+     * Sets route_table_id
      *
-     * @param \Byteplus\Vpc\Model\ValueForDescribeIpamCloudMonitorDimensionsOutput[] $values values
+     * @param string $route_table_id route_table_id
      *
      * @return $this
      */
-    public function setValues($values)
+    public function setRouteTableId($route_table_id)
     {
-        $this->container['values'] = $values;
+        $this->container['route_table_id'] = $route_table_id;
 
         return $this;
     }

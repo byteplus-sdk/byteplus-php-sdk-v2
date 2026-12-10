@@ -11,7 +11,7 @@ use ArrayAccess;
 use Byteplus\Common\ObjectSerializer;
 use Byteplus\Common\ModelInterface;
 
-class DescribeIpamCloudMonitorDimensionsRequest implements ModelInterface, ArrayAccess
+class PortRangeListEntryForDescribePortRangeListsOutput implements ModelInterface, ArrayAccess
 {
     const DISCRIMINATOR = null;
 
@@ -20,7 +20,7 @@ class DescribeIpamCloudMonitorDimensionsRequest implements ModelInterface, Array
       *
       * @var string
       */
-    protected static $swaggerModelName = 'DescribeIpamCloudMonitorDimensionsRequest';
+    protected static $swaggerModelName = 'PortRangeListEntryForDescribePortRangeListsOutput';
 
     /**
       * Array of property to type mappings. Used for (de)serialization
@@ -28,8 +28,9 @@ class DescribeIpamCloudMonitorDimensionsRequest implements ModelInterface, Array
       * @var string[]
       */
     protected static $swaggerTypes = [
-        'ipam_scope_id' => 'string',
-        'target_name' => 'string'
+        'description' => 'string',
+        'port_end' => 'int',
+        'port_start' => 'int'
     ];
 
     /**
@@ -38,8 +39,9 @@ class DescribeIpamCloudMonitorDimensionsRequest implements ModelInterface, Array
       * @var string[]
       */
     protected static $swaggerFormats = [
-        'ipam_scope_id' => null,
-        'target_name' => null
+        'description' => null,
+        'port_end' => null,
+        'port_start' => null
     ];
 
     /**
@@ -69,8 +71,9 @@ class DescribeIpamCloudMonitorDimensionsRequest implements ModelInterface, Array
      * @var string[]
      */
     protected static $attributeMap = [
-        'ipam_scope_id' => 'IpamScopeId',
-        'target_name' => 'TargetName'
+        'description' => 'Description',
+        'port_end' => 'PortEnd',
+        'port_start' => 'PortStart'
     ];
 
     /**
@@ -79,8 +82,9 @@ class DescribeIpamCloudMonitorDimensionsRequest implements ModelInterface, Array
      * @var string[]
      */
     protected static $setters = [
-        'ipam_scope_id' => 'setIpamScopeId',
-        'target_name' => 'setTargetName'
+        'description' => 'setDescription',
+        'port_end' => 'setPortEnd',
+        'port_start' => 'setPortStart'
     ];
 
     /**
@@ -89,8 +93,9 @@ class DescribeIpamCloudMonitorDimensionsRequest implements ModelInterface, Array
      * @var string[]
      */
     protected static $getters = [
-        'ipam_scope_id' => 'getIpamScopeId',
-        'target_name' => 'getTargetName'
+        'description' => 'getDescription',
+        'port_end' => 'getPortEnd',
+        'port_start' => 'getPortStart'
     ];
 
     /**
@@ -143,8 +148,9 @@ class DescribeIpamCloudMonitorDimensionsRequest implements ModelInterface, Array
      */
     public function __construct($data = null)
     {
-        $this->container['ipam_scope_id'] = isset($data['ipam_scope_id']) ? $data['ipam_scope_id'] : null;
-        $this->container['target_name'] = isset($data['target_name']) ? $data['target_name'] : null;
+        $this->container['description'] = isset($data['description']) ? $data['description'] : null;
+        $this->container['port_end'] = isset($data['port_end']) ? $data['port_end'] : null;
+        $this->container['port_start'] = isset($data['port_start']) ? $data['port_start'] : null;
     }
 
     /**
@@ -156,12 +162,6 @@ class DescribeIpamCloudMonitorDimensionsRequest implements ModelInterface, Array
     {
         $invalidProperties = [];
 
-        if ($this->container['ipam_scope_id'] === null) {
-            $invalidProperties[] = "'ipam_scope_id' can't be null";
-        }
-        if ($this->container['target_name'] === null) {
-            $invalidProperties[] = "'target_name' can't be null";
-        }
         return $invalidProperties;
     }
 
@@ -178,49 +178,73 @@ class DescribeIpamCloudMonitorDimensionsRequest implements ModelInterface, Array
 
 
     /**
-     * Gets ipam_scope_id
+     * Gets description
      *
      * @return string
      */
-    public function getIpamScopeId()
+    public function getDescription()
     {
-        return $this->container['ipam_scope_id'];
+        return $this->container['description'];
     }
 
     /**
-     * Sets ipam_scope_id
+     * Sets description
      *
-     * @param string $ipam_scope_id ipam_scope_id
+     * @param string $description description
      *
      * @return $this
      */
-    public function setIpamScopeId($ipam_scope_id)
+    public function setDescription($description)
     {
-        $this->container['ipam_scope_id'] = $ipam_scope_id;
+        $this->container['description'] = $description;
 
         return $this;
     }
 
     /**
-     * Gets target_name
+     * Gets port_end
      *
-     * @return string
+     * @return int
      */
-    public function getTargetName()
+    public function getPortEnd()
     {
-        return $this->container['target_name'];
+        return $this->container['port_end'];
     }
 
     /**
-     * Sets target_name
+     * Sets port_end
      *
-     * @param string $target_name target_name
+     * @param int $port_end port_end
      *
      * @return $this
      */
-    public function setTargetName($target_name)
+    public function setPortEnd($port_end)
     {
-        $this->container['target_name'] = $target_name;
+        $this->container['port_end'] = $port_end;
+
+        return $this;
+    }
+
+    /**
+     * Gets port_start
+     *
+     * @return int
+     */
+    public function getPortStart()
+    {
+        return $this->container['port_start'];
+    }
+
+    /**
+     * Sets port_start
+     *
+     * @param int $port_start port_start
+     *
+     * @return $this
+     */
+    public function setPortStart($port_start)
+    {
+        $this->container['port_start'] = $port_start;
 
         return $this;
     }
