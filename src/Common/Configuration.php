@@ -37,7 +37,7 @@ class Configuration
     protected $httpProxy;
     protected $httpsProxy;
 
-    protected $userAgent = 'byteplus-php-sdk-v2/2.0.2';
+    protected $userAgent = 'byteplus-php-sdk-v2/2.0.3';
     protected $sdkUserAgent;
     protected $debug = false;
     protected $debugFile = 'php://output';
