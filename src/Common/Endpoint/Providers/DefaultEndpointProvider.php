@@ -87,6 +87,7 @@ class DefaultEndpointProvider extends EndpointProvider
             'vod'            => new ServiceEndpointInfo('vod', false, false),
             'vs' => new ServiceEndpointInfo('vs', true, false),
             'mse' => new ServiceEndpointInfo('mse', false, false),
+            'audio_drama' => new ServiceEndpointInfo('audio_drama', false, false),
         ];
     }
 
