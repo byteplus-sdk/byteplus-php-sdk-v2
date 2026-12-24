@@ -78,7 +78,7 @@ class DefaultEndpointProvider extends EndpointProvider
             'clawsentry' => new ServiceEndpointInfo('clawsentry', false, false),
             'resourcecenter' => new ServiceEndpointInfo('resourcecenter', true, false),
             'escloud'        => new ServiceEndpointInfo('escloud', false, false),
-            'cpaas'          => new ServiceEndpointInfo('cpaas', true, false),
+            'cpaas' => new ServiceEndpointInfo('cpaas', true, false),
             'filenas'        => new ServiceEndpointInfo('filenas', false, true),
             'kafka'          => new ServiceEndpointInfo('kafka', false, true),
             'kickart'        => new ServiceEndpointInfo('kickart', true, false),
