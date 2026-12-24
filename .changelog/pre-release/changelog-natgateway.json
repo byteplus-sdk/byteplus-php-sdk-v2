@@ -1,9 +1,10 @@
 {
   "actions": [
-    "EnableNatProxy",
+    "ModifyNatProxyRuleAttributes",
+    "CreateNatProxyRule",
     "ModifyNatProxyAttributes"
   ],
-  "description": "NATGATEWAY: added ModifyNatProxyAttributes；modified EnableNatProxy",
+  "description": "NATGATEWAY: modified ModifyNatProxyRuleAttributes, CreateNatProxyRule, ModifyNatProxyAttributes",
   "modules": "service/natgateway",
   "type": "feature"
 }
